@@ -32,6 +32,6 @@ describe("a new week's homework", () => {
     const fresh = planNights(thisWeek)[0];
     expect(nightSignature(fresh)).not.toBe(nightSignature(old));
     expect(done.nightResult(0, nightSignature(fresh))).toBeNull(); // Monday shows no tick any more
-    expect(sea.collection()).toHaveLength(3); // his creatures (and the Golden Puffer) are still there
+    expect(sea.collection()).toHaveLength(3); // his creatures (and the Golden Star Puffer) are still there
   });
 });

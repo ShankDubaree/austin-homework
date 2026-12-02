@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { CREATURES, SPECIAL, pickNext, addTo, creatureById, creatureArt } from "./sea.js";
 
-describe("sea creatures", () => {
+describe("Christmas sea creatures", () => {
   it("has a good pool of friends with different names", () => {
     expect(CREATURES.length).toBeGreaterThanOrEqual(25);
     expect(new Set(CREATURES.map((c) => c.id)).size).toBe(CREATURES.length);
@@ -9,7 +9,7 @@ describe("sea creatures", () => {
     for (const c of CREATURES) expect(c.emoji || c.svg, c.id).toBeTruthy();
   });
 
-  it("keeps the Golden Puffer Fish special (never a normal reward)", () => {
+  it("keeps the Golden Star Puffer special (never a normal reward)", () => {
     expect(SPECIAL.special).toBe(true);
     expect(CREATURES.some((c) => c.id === SPECIAL.id || c.emoji === SPECIAL.emoji)).toBe(false);
     let data = { counts: {}, order: [] };

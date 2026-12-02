@@ -37,7 +37,7 @@ describe("week names", () => {
 describe("weekly sea creature reset", () => {
   function collectThree() { sea.unlockNext(); sea.unlockNext(); sea.unlockSpecial(); }
 
-  it("Friday → Saturday: clears the collection (puffers too), once", () => {
+  it("Friday → Saturday: clears the collection (Golden Star Puffers too), once", () => {
     loadAppAt(at(2026, 10, 9, 18)); // Friday: first load names the week
     collectThree();
     expect(loadAppAt(at(2026, 10, 9, 23, 59))).toBe(false); // still Friday

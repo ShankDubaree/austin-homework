@@ -17,7 +17,7 @@ const words = ["play","spray","enjoy","destroy","rule","mute","flute","rescue","
 // Teacher: children practise drawing tens and ones (no column method until juniors), so the
 // sums show base-ten blocks only, with the exchange drawn in blocks (see src/blocks.js).
 const sums = ["25+26","85-56","31+29","34+57","62-38","72-26","83-48","54+38","74+18","95-47"];
-// "My sea creatures" starts fresh every Saturday (tablet's clock), see weeklyReset in src/test/sea.js.
+// "My Christmas creatures" starts fresh every Saturday (tablet's clock), see weeklyReset in src/test/sea.js.
 const continents = [
   { id: "europe", name: "Europe" },
   { id: "africa", name: "Africa" },
@@ -87,7 +87,7 @@ function fireConfetti() {
     const bit = document.createElement("div");
     bit.className = "bit";
     bit.style.left = Math.random() * 100 + "vw";
-    bit.style.background = ["#c41e3a", "#f4d35e", "#2d5bff", "#fff"][i % 4];
+    bit.style.background = ["#c41e3a", "#f4d35e", "#166534", "#fff"][i % 4];
     bit.style.animationDelay = Math.random() * 0.4 + "s";
     document.body.appendChild(bit);
     setTimeout(() => bit.remove(), 2500);
@@ -264,7 +264,7 @@ function tFinish() {
   tScore = nightScore(tResults); // right first time
   testDone.markDone(tNight, tSigFor(tNight), tScore, tQs.length);
   const perfect = fullMarks(tResults, tQs.length);
-  // Full marks (every question right first time) earns the special Golden Puffer Fish,
+  // Full marks (every question right first time) earns the special Golden Star Puffer,
   // once for each time a night is finished with full marks.
   tBonus = perfect ? sea.unlockSpecial() : null;
   tPhase = "reward"; view = "test"; draw(); window.scrollTo(0, 0);
@@ -308,7 +308,7 @@ function seaReveal(found, special, done) {
   later(ms, done);
 }
 function seaGrid(list, fresh = []) {
-  if (!list.length) return `<p class="progress">Get answers right to find sea creatures!</p>`;
+  if (!list.length) return `<p class="progress">Get answers right to find Christmas creatures!</p>`;
   return `<div class="sea-grid">${list.map(({ creature, count }) => `<div class="sea-cell ${creature.special ? "special" : ""} ${fresh.includes(creature.id) ? "new" : ""}">${sea.creatureArt(creature, 52)}<span class="sea-cell-name">${creature.name}</span>${count > 1 ? `<span class="sea-count">×${count}</span>` : ""}${creature.special ? `<span class="sea-tag">SPECIAL</span>` : fresh.includes(creature.id) ? `<span class="sea-tag new">NEW</span>` : ""}</div>`).join("")}</div>`;
 }
 function tHwNote(html) { const el = document.querySelector("#hw-note"); if (el) el.innerHTML = html; }
@@ -467,23 +467,23 @@ function drawTest() {
   if (view === "test-menu") {
     const plans = testPlans();
     const today = new Date().getDay() - 1; // Monday = 0
-    app.innerHTML = `<main class="card"><p class="week">Test</p><h1 class="word">Pick a night</h1><div class="t-nights">${plans.map((plan, n) => {
+    app.innerHTML = `<main class="card"><p class="week">🎄 Test</p><h1 class="word">⭐ Pick a night</h1><div class="t-nights">${plans.map((plan, n) => {
       const res = testDone.nightResult(n, nightSignature(plan));
       return `<div class="big t-night t-night-${n} ${res ? "is-done" : ""}" data-act="t-night" data-val="${n}"><span class="t-night-name">${NIGHTS[n]}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : n === today ? `<span class="t-night-sub">Tonight</span>` : ""}</div>`;
     }).join("")}${(() => {
       const res = testDone.nightResult(BIG, bigSignature(words));
       return `<div class="big t-night t-big ${res ? "is-done" : ""}" data-act="t-night" data-val="${BIG}"><span class="t-night-name">🌟 ${BIG_NAME}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : `<span class="t-night-sub">All 10 spellings · ready now!</span>`}</div>`;
-    })()}</div><div class="big t-sea-btn" data-act="t-sea">🐠 My sea creatures (${sea.collection().length})</div><div class="big" data-act="home">Back</div></main>`;
+    })()}</div><div class="big t-sea-btn" data-act="t-sea">🎄 My Christmas creatures (${sea.collection().length})</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
   if (view === "sea") {
     const all = sea.collection();
-    app.innerHTML = `<main class="card"><p class="week">Test</p><h1 class="word t-sea-h1">My sea creatures</h1><p class="progress">${all.length} of ${sea.CREATURES.length + 1} found</p>${seaGrid(all)}<div class="big" data-act="test-menu">Back</div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">🎄 Test</p><h1 class="word t-sea-h1">My Christmas creatures</h1><p class="progress">${all.length} of ${sea.CREATURES.length + 1} found</p>${seaGrid(all)}<div class="big" data-act="test-menu">Back</div></main>`;
     return;
   }
   if (tPhase === "reward") {
     const all = sea.collection();
-    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">You did it, Austin!</h1><p class="week">${tNight === BIG ? BIG_NAME : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your sea creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
+    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">🎄 You did it, Austin!</h1><p class="week">${tNight === BIG ? BIG_NAME : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your Christmas creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
     return;
   }
   if (tPhase === "quit") {
@@ -585,20 +585,20 @@ function draw() {
   }
   if (view === "test-menu" || view === "test" || view === "sea") { drawTest(); return; }
   if (view === "login") {
-    app.innerHTML = `<main class="card"><p class="week">Homework</p><h1 class="word">Who is it?</h1><div class="login-wrap"><div class="hero-btn" data-act="pick-austin"><img src="${HERO}" alt="Austin" /></div><div class="big next" data-act="pick-austin">Austin</div></div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">🎄 Homework</p><h1 class="word">Who is it?</h1><div class="login-wrap"><div class="hero-btn" data-act="pick-austin"><img src="${HERO}" alt="Austin" /></div><div class="big next" data-act="pick-austin">Austin</div></div></main>`;
     return;
   }
   if (view === "pass") {
-    app.innerHTML = `<main class="card"><p class="week">Austin</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="progress">Type the password</p><div class="answer">${passGuess || "••••••"}</div><p id="result" class="${loginError ? "no" : ""}">${loginError}</p><div class="tiles">${"abcdefghijklmnopqrstuvwxyz".split("").map((letter) => `<div class="tile" data-act="pass-letter" data-val="${letter}">${letter}</div>`).join("")}</div><div class="big next" data-act="pass-go">Go</div><div class="row"><div class="big" data-act="pass-clear">Clear</div><div class="big next-word" data-act="logout">Back</div></div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">⭐ Austin</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="progress">Type the password</p><div class="answer">${passGuess || "••••••"}</div><p id="result" class="${loginError ? "no" : ""}">${loginError}</p><div class="tiles">${"abcdefghijklmnopqrstuvwxyz".split("").map((letter) => `<div class="tile" data-act="pass-letter" data-val="${letter}">${letter}</div>`).join("")}</div><div class="big next" data-act="pass-go">Go</div><div class="row"><div class="big" data-act="pass-clear">Clear</div><div class="big next-word" data-act="logout">Back</div></div></main>`;
     return;
   }
   if (view === "home") {
-    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">Austin</p><h1 class="word">Homework</h1><div class="big mode-btn practice-btn" data-act="practice"><span class="mode-icon">📚</span>Practice</div><div class="big mode-btn test-btn" data-act="test-menu"><span class="mode-icon">⭐</span>Test</div><div class="big" data-act="logout">Log out</div></main>`;
+    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">⭐ Austin</p><h1 class="word">🎄 Homework</h1><div class="big mode-btn practice-btn" data-act="practice"><span class="mode-icon">🎁</span>Practice</div><div class="big mode-btn test-btn" data-act="test-menu"><span class="mode-icon">⭐</span>Test</div><div class="big" data-act="logout">Log out</div></main>`;
     return;
   }
   if (view === "practice") {
     const last = lastScore();
-    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">Austin</p><h1 class="word">Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p><div class="big spell-btn" data-act="spell">Spellings</div><div class="big sums-btn" data-act="sums">Adding &amp; taking away</div><div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
+    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">⭐ Austin</p><h1 class="word">🎄 Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p><div class="big spell-btn" data-act="spell">Spellings</div><div class="big sums-btn" data-act="sums">Adding &amp; taking away</div><div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
   if (view === "result") {
@@ -606,7 +606,7 @@ function draw() {
     if (lastKind === "sums") { got = sumScore; max = parseMaths(sums).length; }
     if (lastKind === "world") { got = worldScore; max = continents.length; }
     if (lastKind === "grammar") { got = grammarScore; max = grammarMax(); }
-    app.innerHTML = `<main class="card"><p class="week">Hero score</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind}">Play again</div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">🎄 Hero score</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind}">Play again</div></main>`;
     return;
   }
   if (view === "spell") {
