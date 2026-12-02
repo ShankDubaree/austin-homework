@@ -4,7 +4,7 @@
 // - Right on the first go: counts towards the night's score ("right first time") and finds a sea creature.
 // - Right on go 2 or 3: no score, but still finds a sea creature.
 // - Wrong 3 times: the answer is shown kindly, no score and no creature, then he moves on.
-// - Full marks (and the Golden Puffer Fish) means every question right first time.
+// - Full marks (and the Golden Star Puffer) means every question right first time.
 
 export const MAX_GOES = 3;
 

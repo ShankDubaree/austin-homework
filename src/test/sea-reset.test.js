@@ -21,7 +21,7 @@ function seedEverything() {
 }
 
 describe("one-time sea creature reset", () => {
-  it("empties the collection (puffers too) the first time", () => {
+  it("empties the collection (Golden Star Puffers too) the first time", () => {
     seedEverything();
     expect(sea.collection()).toHaveLength(3);
     expect(sea.resetOnce("reset-2026-10-09")).toBe(true);

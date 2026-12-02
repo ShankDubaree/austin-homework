@@ -31,7 +31,7 @@ describe("night totals", () => {
   it("counts the score as right first time", () => expect(nightScore(night)).toBe(12));
   it("gives a creature for every question got right within 3 goes", () => expect(creaturesFound(night)).toBe(14));
 
-  it("only gives full marks (the puffer) when every question is right first time", () => {
+  it("only gives full marks (the Golden Star Puffer) when every question is right first time", () => {
     expect(fullMarks(night)).toBe(false);
     expect(fullMarks(Array(15).fill("first"))).toBe(true);
     expect(fullMarks([...Array(14).fill("first"), "later"])).toBe(false);
