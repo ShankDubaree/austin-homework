@@ -82,13 +82,21 @@ function saveScore() {
 }
 function lastScore() { return scores()[0]; }
 function stars(got, max) { const n = max ? Math.round((got / max) * 5) : 0; return "★".repeat(n) + "☆".repeat(5 - n); }
-function fireConfetti() {
-  for (let i = 0; i < 48; i++) {
+function prefersReducedMotion() {
+  try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) { return false; }
+}
+// Stars, baubles and snowflakes. Light on a Fire tablet: few bits, transform-only fall, skipped if motion is reduced.
+function fireConfetti(count = 28) {
+  if (prefersReducedMotion()) return;
+  const kinds = ["bauble", "star", "snow", "bauble"];
+  const colours = ["#c41e3a", "#f4d35e", "#166534", "#fff8e8"];
+  for (let i = 0; i < count; i++) {
+    const kind = kinds[i % kinds.length];
     const bit = document.createElement("div");
-    bit.className = "bit";
+    bit.className = "bit bit-" + kind;
     bit.style.left = Math.random() * 100 + "vw";
-    bit.style.background = ["#c41e3a", "#f4d35e", "#166534", "#fff"][i % 4];
     bit.style.animationDelay = Math.random() * 0.4 + "s";
+    if (kind !== "star") bit.style.background = colours[i % colours.length];
     document.body.appendChild(bit);
     setTimeout(() => bit.remove(), 2500);
   }
@@ -96,9 +104,23 @@ function fireConfetti() {
 function flashWellDone(done, text) {
   const box = document.createElement("div");
   box.className = "flash-ok";
-  box.textContent = text || "Correct Well Done!";
+  box.textContent = text || "Ho ho ho, brilliant!";
   document.body.appendChild(box);
   later(1400, () => { box.remove(); done(); });
+}
+// UK-friendly countdown to 25 December, using the tablet's own date.
+function sleepsUntilChristmas(now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const thisXmas = new Date(today.getFullYear(), 11, 25);
+  if (today.getTime() === thisXmas.getTime()) return "Merry Christmas! 🎅";
+  if (today > thisXmas && today.getMonth() === 11) return "Hope you had a lovely Christmas!";
+  const xmas = today > thisXmas ? new Date(today.getFullYear() + 1, 11, 25) : thisXmas;
+  const sleeps = Math.round((xmas - today) / 86400000);
+  return sleeps === 1 ? "1 sleep until Christmas" : `${sleeps} sleeps until Christmas`;
+}
+function greetBlock(who) {
+  const hello = who ? `Merry Christmas ${who}! 🎅` : "Merry Christmas! 🎅";
+  return `<p class="greet">${hello}</p><p class="sleeps">${sleepsUntilChristmas()}</p>`;
 }
 function clearTimers() { timers.forEach((id) => clearTimeout(id)); timers = []; try { speechSynthesis.cancel(); } catch (e) {} }
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
@@ -170,13 +192,13 @@ function hwCheck() {
   if (best) best.textContent = `Letter ${fam.letters.indexOf(hwLetter) + 1} of ${fam.letters.length} · best ${hwStars(hwProgress.bestStars(hwLetter))}`;
   hwClearLabel("Try again");
   if (res.stars === 0) {
-    hwNote(`<span class="hw-stars">${hwStars(0)}</span><span class="no">Try again! ${res.tip}</span>`);
-    if (hwProgress.voiceOn()) speak("Try again. " + res.tip);
+    hwNote(`<span class="hw-stars">${hwStars(0)}</span><span class="no">Nearly! Try again, elf! ${res.tip}</span>`);
+    if (hwProgress.voiceOn()) speak("Nearly! Try again, elf. " + res.tip);
     return;
   }
-  const praise = ["", "Good try!", "Great writing!", "Brilliant!"][res.stars];
+  const praise = ["", "Good try, elf!", "Great writing!", "Ho ho ho, brilliant!"][res.stars];
   hwNote(`<span class="hw-stars">${hwStars(res.stars)}</span><span class="ok">${praise}</span>${res.stars < 3 ? `<span class="hw-tip">${res.tip}</span>` : ""}`);
-  if (hwProgress.voiceOn()) speak(res.stars === 3 ? "Brilliant, well done" : res.stars === 2 ? "Well done" : "Good try");
+  if (hwProgress.voiceOn()) speak(res.stars === 3 ? "Ho ho ho, brilliant" : res.stars === 2 ? "Santa would be proud" : "Good try, elf");
   flashWellDone(() => {}, `${"⭐".repeat(res.stars)} ${praise}`);
   if (res.stars === 3) fireConfetti();
 }
@@ -186,7 +208,7 @@ function hwCheck() {
 function testContent() { return { spell: words, maths: parseMaths(sums), world: continents, command: commands, noun: nouns, suffix: suffixes, join: joins, letters: Object.keys(LETTERS) }; }
 function testPlans() { return planNights(testContent()); }
 const SECTION_ICON = { spell: "🔤", hw: "✏️", maths: "🔢", world: "🌍", grammar: "🔎" };
-const PRAISE = ["Correct Well Done!", "Brilliant! ⭐", "Super star! ⭐", "Well done! ⭐", "Amazing! ⭐"];
+const PRAISE = ["Ho ho ho, brilliant!", "Santa would be proud!", "What a Christmas star! ⭐", "Jolly well done! ⭐", "Super festive work! ⭐"];
 function canTalk() { return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined"; }
 // Read something out loud. Never waits for the voice, so if the tablet has no voices it just stays quiet.
 function say(text) {
@@ -269,8 +291,8 @@ function tFinish() {
   tBonus = perfect ? sea.unlockSpecial() : null;
   tPhase = "reward"; view = "test"; draw(); window.scrollTo(0, 0);
   fireConfetti();
-  if (perfect) { say(`You did it, Austin! Full marks! You found ${sea.SPECIAL.name}!`); seaReveal(tBonus, true, () => {}); }
-  else say("You did it, Austin!");
+  if (perfect) { say(`Ho ho ho, you did it Austin! Full marks! You found ${sea.SPECIAL.name}! Santa would be proud!`); seaReveal(tBonus, true, () => {}); }
+  else say("You did it, Austin! What a festive effort!");
 }
 function tNext() {
   const prev = tq();
@@ -290,7 +312,8 @@ function tRight(val) {
   if (!go.creature) { later(900, () => tNext()); return; }
   const found = sea.unlockNext(); // one sea creature for every right answer (within 3 goes)
   tFound.push(found.creature.id);
-  say(`Well done! ${found.isNew ? "You found" : "Another"} ${found.creature.name}`);
+  say(`Ho ho ho! ${found.isNew ? "You found" : "Another"} ${found.creature.name}`);
+  fireConfetti(14);
   seaReveal(found, false, () => tNext());
 }
 // The fun bit: bubbles, and a sea creature swims in.
@@ -298,8 +321,15 @@ function seaReveal(found, special, done) {
   const c = found.creature;
   const box = document.createElement("div");
   box.className = "sea-reveal" + (special ? " special" : "");
+  const shapes = ["star", "bauble", "snow"];
+  const colours = ["#c41e3a", "#f4d35e", "#166534", "#fff8e8"];
   let bubbles = "";
-  for (let i = 0; i < 14; i++) bubbles += `<span class="bubble" style="left:${(i * 37) % 100}%;animation-delay:${((i * 0.13) % 0.9).toFixed(2)}s;width:${10 + (i % 4) * 6}px;height:${10 + (i % 4) * 6}px"></span>`;
+  for (let i = 0; i < 14; i++) {
+    const kind = shapes[i % 3];
+    const size = kind === "snow" ? 8 : 12;
+    const colour = kind === "star" ? "" : `background:${colours[i % colours.length]};`;
+    bubbles += `<span class="bubble bit-${kind}" style="left:${(i * 37) % 100}%;animation-delay:${((i * 0.13) % 0.9).toFixed(2)}s;width:${size}px;height:${size}px;${colour}"></span>`;
+  }
   box.innerHTML = `${bubbles}<div class="sea-reveal-inner">${special ? `<div class="sea-badge">✨ SPECIAL ✨</div><div class="sea-praise">Full marks!</div>` : `<div class="sea-praise">${PRAISE[tPos % PRAISE.length]}</div>`}<div class="sea-swim">${sea.creatureArt(c, special ? 150 : 110)}</div><div class="sea-name">${special ? "Bonus! " : found.isNew ? "You found " : "Another "}${c.name}!</div></div>`;
   document.body.appendChild(box);
   if (special) { box.style.pointerEvents = "auto"; box.onclick = () => box.remove(); }
@@ -336,9 +366,9 @@ function tHwCheck() {
   if (go.show) { tShowAnswer(); return; }
   const el = document.querySelector("#hw-pad");
   if (el) { el.classList.remove("wobble"); void el.offsetWidth; el.classList.add("wobble"); }
-  tHwNote(`<span class="t-hint">Nearly! Have another go 🙂</span><span class="hw-tip">${res.tip}</span>`);
+  tHwNote(`<span class="t-hint">Nearly! Try again, elf 🙂</span><span class="hw-tip">${res.tip}</span>`);
   const clear = document.querySelector("#hw-clear"); if (clear) clear.textContent = "Try again";
-  say("Nearly! Have another go. " + res.tip);
+  say("Nearly! Try again, elf. " + res.tip);
 }
 function tWrong(val) {
   const go = wrongGo(tMiss);
@@ -467,23 +497,23 @@ function drawTest() {
   if (view === "test-menu") {
     const plans = testPlans();
     const today = new Date().getDay() - 1; // Monday = 0
-    app.innerHTML = `<main class="card"><p class="week">🎄 Test</p><h1 class="word">⭐ Pick a night</h1><div class="t-nights">${plans.map((plan, n) => {
+    app.innerHTML = `<main class="card">${greetBlock("Austin")}<p class="week">🎄 Test</p><h1 class="word">⭐ Pick a night</h1><div class="t-nights">${plans.map((plan, n) => {
       const res = testDone.nightResult(n, nightSignature(plan));
       return `<div class="big t-night t-night-${n} ${res ? "is-done" : ""}" data-act="t-night" data-val="${n}"><span class="t-night-name">${NIGHTS[n]}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : n === today ? `<span class="t-night-sub">Tonight</span>` : ""}</div>`;
     }).join("")}${(() => {
       const res = testDone.nightResult(BIG, bigSignature(words));
       return `<div class="big t-night t-big ${res ? "is-done" : ""}" data-act="t-night" data-val="${BIG}"><span class="t-night-name">🌟 ${BIG_NAME}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : `<span class="t-night-sub">All 10 spellings · ready now!</span>`}</div>`;
-    })()}</div><div class="big t-sea-btn" data-act="t-sea">🎄 My Christmas creatures (${sea.collection().length})</div><div class="big" data-act="home">Back</div></main>`;
+    })()}</div><div class="big t-sea-btn" data-act="t-sea"><span class="bow" aria-hidden="true"></span>🎄 My Christmas creatures (${sea.collection().length})</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
   if (view === "sea") {
     const all = sea.collection();
-    app.innerHTML = `<main class="card"><p class="week">🎄 Test</p><h1 class="word t-sea-h1">My Christmas creatures</h1><p class="progress">${all.length} of ${sea.CREATURES.length + 1} found</p>${seaGrid(all)}<div class="big" data-act="test-menu">Back</div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">🎄 Test</p><h1 class="word t-sea-h1 has-hat">My Christmas creatures</h1><p class="progress">${all.length} of ${sea.CREATURES.length + 1} found</p>${seaGrid(all)}<div class="big" data-act="test-menu">Back</div></main>`;
     return;
   }
   if (tPhase === "reward") {
     const all = sea.collection();
-    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">🎄 You did it, Austin!</h1><p class="week">${tNight === BIG ? BIG_NAME : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your Christmas creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
+    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">🎅 You did it, Austin!</h1><p class="week">${tNight === BIG ? BIG_NAME : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your Christmas creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
     return;
   }
   if (tPhase === "quit") {
@@ -493,12 +523,12 @@ function drawTest() {
   if (tPhase === "break") {
     const done = SECTIONS.find((s) => s.id === tQs[tPos - 1].section);
     const next = sectionOf(tq());
-    app.innerHTML = `<main class="card t-card">${tDots()}<div class="t-break-star">⭐</div><h1 class="word t-break-title">${done.name} done!</h1><p class="t-break-tip">Stretch up high! 🙌</p><p class="t-next">Next: ${SECTION_ICON[next.id]} ${next.name}</p><div class="big next t-go" data-act="t-go">Go!</div></main>`;
+    app.innerHTML = `<main class="card t-card">${tDots()}<div class="t-break-star">⭐</div><h1 class="word t-break-title">${done.name} done!</h1><p class="t-break-tip">Stretch up high, elf! 🎄</p><p class="t-next">Next: ${SECTION_ICON[next.id]} ${next.name}</p><div class="big next t-go" data-act="t-go">Go!</div></main>`;
     return;
   }
   const q = tq();
   const speaker = q.kind !== "spell" && canTalk() ? `<div class="t-corner t-say" data-act="t-say" aria-label="Read it to me">🔊</div>` : `<span class="t-corner-space"></span>`;
-  const hint = q.kind === "hw" || !tMiss ? "" : q.kind === "spell" ? "Nearly! Listen and try again 🙂" : "Nearly! Have another go 🙂";
+  const hint = q.kind === "hw" || !tMiss ? "" : q.kind === "spell" ? "Nearly! Listen and try again, elf 🙂" : "Nearly! Try again, elf 🙂";
   app.innerHTML = `<main class="card t-card"><div class="t-top"><div class="t-corner t-x" data-act="t-quit" aria-label="Stop">✕</div>${tDots()}${speaker}</div><p class="t-section">${SECTION_ICON[q.section]} ${sectionOf(q).name}</p>${tQuestionHtml(q)}${tShown ? `<div class="t-shown">${tShownMessage(q)}</div><div class="big next t-next-btn" data-act="t-next">Next ➜</div>` : q.kind === "hw" ? "" : `<p class="t-hint">${hint}</p>`}</main>`;
   if (q.kind === "hw") {
     pad.mount(document.querySelector("#hw-pad"), q.item.letter, {
@@ -585,20 +615,20 @@ function draw() {
   }
   if (view === "test-menu" || view === "test" || view === "sea") { drawTest(); return; }
   if (view === "login") {
-    app.innerHTML = `<main class="card"><p class="week">🎄 Homework</p><h1 class="word">Who is it?</h1><div class="login-wrap"><div class="hero-btn" data-act="pick-austin"><img src="${HERO}" alt="Austin" /></div><div class="big next" data-act="pick-austin">Austin</div></div></main>`;
+    app.innerHTML = `<main class="card">${greetBlock()}<p class="week">🎄 Homework</p><h1 class="word has-hat">Who is it?</h1><div class="login-wrap"><div class="hero-btn" data-act="pick-austin"><img src="${HERO}" alt="Austin" /></div><div class="big next" data-act="pick-austin">Austin</div></div></main>`;
     return;
   }
   if (view === "pass") {
-    app.innerHTML = `<main class="card"><p class="week">⭐ Austin</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="progress">Type the password</p><div class="answer">${passGuess || "••••••"}</div><p id="result" class="${loginError ? "no" : ""}">${loginError}</p><div class="tiles">${"abcdefghijklmnopqrstuvwxyz".split("").map((letter) => `<div class="tile" data-act="pass-letter" data-val="${letter}">${letter}</div>`).join("")}</div><div class="big next" data-act="pass-go">Go</div><div class="row"><div class="big" data-act="pass-clear">Clear</div><div class="big next-word" data-act="logout">Back</div></div></main>`;
+    app.innerHTML = `<main class="card">${greetBlock("Austin")}<p class="week">⭐ Austin</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="progress">Type the password</p><div class="answer">${passGuess || "••••••"}</div><p id="result" class="${loginError ? "no" : ""}">${loginError}</p><div class="tiles">${"abcdefghijklmnopqrstuvwxyz".split("").map((letter) => `<div class="tile" data-act="pass-letter" data-val="${letter}">${letter}</div>`).join("")}</div><div class="big next" data-act="pass-go">Go</div><div class="row"><div class="big" data-act="pass-clear">Clear</div><div class="big next-word" data-act="logout">Back</div></div></main>`;
     return;
   }
   if (view === "home") {
-    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">⭐ Austin</p><h1 class="word">🎄 Homework</h1><div class="big mode-btn practice-btn" data-act="practice"><span class="mode-icon">🎁</span>Practice</div><div class="big mode-btn test-btn" data-act="test-menu"><span class="mode-icon">⭐</span>Test</div><div class="big" data-act="logout">Log out</div></main>`;
+    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div>${greetBlock("Austin")}<h1 class="word has-hat">Homework</h1><div class="big mode-btn practice-btn" data-act="practice"><span class="bow" aria-hidden="true"></span><span class="mode-icon">🎁</span>Practice</div><div class="big mode-btn test-btn" data-act="test-menu"><span class="bow" aria-hidden="true"></span><span class="mode-icon">⭐</span>Test</div><div class="big" data-act="logout">Log out</div></main>`;
     return;
   }
   if (view === "practice") {
     const last = lastScore();
-    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><p class="week">⭐ Austin</p><h1 class="word">🎄 Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p><div class="big spell-btn" data-act="spell">Spellings</div><div class="big sums-btn" data-act="sums">Adding &amp; taking away</div><div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
+    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div>${greetBlock("Austin")}<h1 class="word has-hat">Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p><div class="big spell-btn" data-act="spell">Spellings</div><div class="big sums-btn" data-act="sums">Adding &amp; taking away</div><div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
   if (view === "result") {
@@ -606,7 +636,7 @@ function draw() {
     if (lastKind === "sums") { got = sumScore; max = parseMaths(sums).length; }
     if (lastKind === "world") { got = worldScore; max = continents.length; }
     if (lastKind === "grammar") { got = grammarScore; max = grammarMax(); }
-    app.innerHTML = `<main class="card"><p class="week">🎄 Hero score</p><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind}">Play again</div></main>`;
+    app.innerHTML = `<main class="card"><p class="week">🎄 Hero score</p>${greetBlock("Austin")}<div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind}">Play again</div></main>`;
     return;
   }
   if (view === "spell") {
@@ -716,12 +746,12 @@ function handle(act, val) {
     }
     if (ok) {
       if (!sumDone[sumIndex]) { sumScore += 1; sumDone[sumIndex] = true; }
-      note = ""; moneyGuess = ""; speak("Well done");
+      note = ""; moneyGuess = ""; speak("Santa would be proud");
       flashWellDone(() => {
         if (sumIndex >= list.length - 1) { lastKind = "sums"; view = "result"; draw(); if (sumScore === list.length) fireConfetti(); }
         else { sumIndex += 1; moneyGuess = ""; sumOpts = nextMathsOptions(list[sumIndex]); draw(); }
       });
-    } else { note = "Try again"; draw(); }
+    } else { note = "Nearly! Try again, elf!"; draw(); }
     return;
   }
   if (act === "world") {
@@ -745,11 +775,11 @@ function handle(act, val) {
     const result = document.querySelector("#result");
     if (typed === word) {
       if (!spellDone[index]) { spellScore += wordPoints(word); spellDone[index] = true; }
-      result.textContent = "Correct Well Done!"; result.className = "ok"; speak("Well done");
+      result.textContent = "Ho ho ho, brilliant!"; result.className = "ok"; speak("Santa would be proud");
       flashWellDone(() => { if (index >= words.length - 1) finishSpell(); else { index += 1; startSequence(); } });
     } else {
       typed = ""; tiles = makeTiles(word); draw();
-      document.querySelector("#result").textContent = "Try again";
+      document.querySelector("#result").textContent = "Nearly! Try again, elf!";
       document.querySelector("#result").className = "no";
     }
     return;
@@ -761,31 +791,31 @@ function handle(act, val) {
     if (val === item.name) {
       worldScore += 1; note = "";
       flashWellDone(() => { if (worldIndex >= continents.length - 1) finishWorld(); else { worldIndex += 1; draw(); } });
-    } else { note = "Try again"; draw(); }
+    } else { note = "Nearly! Try again, elf!"; draw(); }
     return;
   }
   if (act === "cmd") {
     const q = commands[grammarIndex];
     if ((val === "yes") === q.yes) { grammarScore += 1; note = ""; nextGrammar(commands.length); }
-    else { note = "Try again"; draw(); }
+    else { note = "Nearly! Try again, elf!"; draw(); }
     return;
   }
   if (act === "noun") {
     const q = nouns[grammarIndex];
     if (val === q.answer) { grammarScore += 1; note = ""; nextGrammar(nouns.length); }
-    else { note = "Try again"; draw(); }
+    else { note = "Nearly! Try again, elf!"; draw(); }
     return;
   }
   if (act === "suffix") {
     const q = suffixes[grammarIndex];
     if (val === q.answer) { grammarScore += 1; note = ""; nextGrammar(suffixes.length); }
-    else { note = "Try again"; draw(); }
+    else { note = "Nearly! Try again, elf!"; draw(); }
     return;
   }
   if (act === "join") {
     const q = joins[grammarIndex];
     if (val === q.answer) { grammarScore += 1; note = ""; nextGrammar(joins.length); }
-    else { note = "Try again"; draw(); }
+    else { note = "Nearly! Try again, elf!"; draw(); }
   }
 }
 function findAct(node) {
