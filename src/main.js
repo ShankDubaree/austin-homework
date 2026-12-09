@@ -12,11 +12,11 @@ import * as sea from "./test/sea.js";
 import { BIG, BIG_NAME, bigPlan, bigSignature } from "./test/big.js";
 import { wrongGo, rightGo, nightScore, fullMarks } from "./test/goes.js";
 
-const words = ["play","spray","enjoy","destroy","rule","mute","flute","rescue","flew","again"];
-// This week's maths: school sheet "Addition and Subtraction of two 2-digit numbers (regrouping)".
+const words = ["skin","kettle","unfair","unlock","unlike","unsafe","quite","quiet","Christmas","more"];
+// This week's maths: no school sheet this week, so new 2-digit sums at last week's level (regrouping).
 // Teacher: children practise drawing tens and ones (no column method until juniors), so the
 // sums show base-ten blocks only, with the exchange drawn in blocks (see src/blocks.js).
-const sums = ["25+26","85-56","31+29","34+57","62-38","72-26","83-48","54+38","74+18","95-47"];
+const sums = ["36+27","74-38","45+35","28+46","63-29","92-57","57+26","80-34","68+17","91-64"];
 // "My Christmas creatures" starts fresh every Saturday (tablet's clock), see weeklyReset in src/test/sea.js.
 const continents = [
   { id: "europe", name: "Europe" },

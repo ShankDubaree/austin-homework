@@ -9,13 +9,14 @@ const block = src.slice(src.indexOf("const words"), src.indexOf("const extras"))
 const C = new Function(block + "return { words, sums, continents, commands, nouns, suffixes, joins };")();
 
 describe("this week's content", () => {
-  it("has this week's spellings and the school's 10 regrouping sums", () => {
-    expect(C.words).toEqual(["play", "spray", "enjoy", "destroy", "rule", "mute", "flute", "rescue", "flew", "again"]);
-    expect(C.words.every((w) => w === w.toLowerCase())).toBe(true);
-    expect(C.sums).toEqual(["25+26", "85-56", "31+29", "34+57", "62-38", "72-26", "83-48", "54+38", "74+18", "95-47"]);
+  it("has this week's spellings and 10 regrouping sums", () => {
+    expect(C.words).toEqual(["skin", "kettle", "unfair", "unlock", "unlike", "unsafe", "quite", "quiet", "Christmas", "more"]);
+    // Christmas keeps its capital C (proper noun); every other word is lowercase.
+    expect(C.words.filter((w) => w !== w.toLowerCase())).toEqual(["Christmas"]);
+    expect(C.sums).toEqual(["36+27", "74-38", "45+35", "28+46", "63-29", "92-57", "57+26", "80-34", "68+17", "91-64"]);
     const ps = parseMaths(C.sums);
     expect(ps).toHaveLength(10);
-    expect(ps.map((q) => q.answer)).toEqual([51, 29, 60, 91, 24, 46, 35, 92, 92, 48]); // checked against the sheet
+    expect(ps.map((q) => q.answer)).toEqual([63, 36, 80, 74, 34, 35, 83, 46, 85, 27]); // checked by hand
     expect(ps.every((q) => q.type === undefined && q.a >= 10 && q.b >= 10 && q.a < 100 && q.b < 100)).toBe(true);
     expect(ps.filter((q) => q.op === "+")).toHaveLength(5);
     expect(ps.filter((q) => q.op === "-")).toHaveLength(5);
@@ -46,9 +47,9 @@ describe("this week's content", () => {
       expect(p.spell).toHaveLength(5);
     }
     expect(new Set(b.flatMap((p) => p.maths.map((s) => s.text))).size).toBe(10);
-    expect(b[0].spell).toEqual(["play", "spray", "enjoy", "destroy", "rule"]);
-    expect(b[1].spell).toEqual(["mute", "flute", "rescue", "flew", "again"]);
-    expect(b[3].maths.map((s) => s.text)).toEqual(["95 - 47", "25 + 26", "85 - 56"]);
+    expect(b[0].spell).toEqual(["skin", "kettle", "unfair", "unlock", "unlike"]);
+    expect(b[1].spell).toEqual(["unsafe", "quite", "quiet", "Christmas", "more"]);
+    expect(b[3].maths.map((s) => s.text)).toEqual(["91 - 64", "36 + 27", "74 - 38"]);
   });
 
   it("new spellings reset every night's tick and the Big Test, which uses all 10 new words", async () => {

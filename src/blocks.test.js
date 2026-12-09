@@ -63,6 +63,7 @@ describe("exchanging ones in addition", () => {
 describe("exchanging a ten in taking away (drawing tens and ones, no column method)", () => {
   it.each([
     ["85-56", 7, 15, 29], ["62-38", 5, 12, 24], ["72-26", 6, 12, 46], ["83-48", 7, 13, 35], ["95-47", 8, 15, 48],
+    ["74-38", 6, 14, 36], ["63-29", 5, 13, 34], ["92-57", 8, 12, 35], ["80-34", 7, 10, 46], ["91-64", 8, 11, 27],
   ])("%s swaps 1 ten for 10 ones first, then crosses out, without showing the answer", (raw, tensAfter, onesAfter, answer) => {
     const sum = parseSum(raw), m = blocksModel(sum);
     expect(sum.answer).toBe(answer);
