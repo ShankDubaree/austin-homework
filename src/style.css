@@ -1282,3 +1282,71 @@ a.big[href="#home"] {
 }
 .money-in:focus { outline: none; border-style: solid; background: #13265c; }
 .money-in.wobble { border-color: #ff9fce; }
+
+/* Andrew Apostrophe and 2D shapes */
+.apos-show {
+  font-size: 48px;
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 3px 3px 0 #c41e3a;
+  margin: 10px 0 0;
+  line-height: 1.15;
+}
+.apos-arrow { font-size: 26px; margin: 2px 0 6px; color: #f4d35e; }
+.apos-intro { font-size: 18px; }
+.text-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 10px;
+}
+.text-in {
+  width: min(300px, 68vw);
+  height: 76px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  border: 5px dashed #f4d35e;
+  border-radius: 16px;
+  background: #14281c;
+  color: #f4d35e;
+  font-size: 36px;
+  font-weight: 900;
+  text-align: center;
+  font-family: inherit;
+}
+.text-in.num { width: 140px; font-size: 44px; }
+.text-in:focus { outline: none; border-style: solid; background: #1a3324; }
+.text-in.wobble { border-color: #ff9fce; }
+.shown-box { display: grid; place-items: center; }
+.text-in.shown { border-style: solid; background: #f4d35e; color: #0b1b4a; }
+.text-in.yay { border-style: solid; border-color: #7dff9a; color: #7dff9a; }
+.apos-key {
+  flex: 0 0 auto;
+  width: 72px;
+  height: 76px;
+  display: grid;
+  place-items: start center;
+  padding-top: 6px;
+  box-sizing: border-box;
+  border: 3px solid #0b1b4a;
+  border-radius: 16px;
+  background: #f4d35e;
+  color: #0b1b4a;
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 #b8962e;
+}
+.apos-key:active { transform: translateY(2px); }
+.t-tip { display: block; margin-top: 4px; font-size: 19px; color: #fff8e8; font-weight: 400; }
+#result .t-tip { color: #ffe9a8; }
+.shape-pic { display: grid; place-items: center; margin: 6px 0 4px; }
+.shape-svg { display: block; max-width: 60vw; height: auto; }
+.shape-explain { font-size: 18px; margin: 10px 8px 4px; }
+.shape-opts { grid-template-columns: 1fr 1fr; }
+.shape-btn { background: #7fd6ff; color: #0b1b4a; font-size: 26px; text-transform: capitalize; }
