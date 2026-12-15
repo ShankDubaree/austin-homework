@@ -64,23 +64,60 @@ export function handwritingLetters(spellByNight, available, perNight = HW_PER_NI
 // Returns one plan per night: { name, spell: [...], hw: [...], maths: [...], ... }
 // Handwriting is no longer part of the nightly tests, so plan.hw is only filled in when asked
 // for ({ handwriting: true }); handwritingLetters is kept for that and its own tests.
+// Weekly modes (week of 14 Dec 2026 had no spellings):
+//   content.english: "apostrophe" -> content.contract / content.expand replace the spellings
+//                    (2 of each a night, so 4 apostrophe questions a night). Anything else = spellings.
+//   content.mathsMode: "shapes" -> content.shapes replaces the sums (2 shapes a night). Anything else = sums.
+// A normal spelling / sums week comes back by leaving these out.
+export const APOSTROPHE_PER_NIGHT = 2;
+export const SHAPES_PER_NIGHT = 2;
+export const SHAPE_PARTS = ["name", "sides", "vertices"];
+
 export function planNights(content, perNight = PER_NIGHT, { handwriting = false } = {}) {
+  const apostrophe = content.english === "apostrophe";
+  const shapes = content.mathsMode === "shapes";
   const split = {};
-  for (const kind of Object.keys(perNight)) split[kind] = splitAcrossNights(content[kind], perNight[kind]);
-  const hw = handwriting ? handwritingLetters(split.spell || NIGHTS.map(() => []), content.letters || []) : null;
+  for (const kind of Object.keys(perNight)) {
+    if (apostrophe && kind === "spell") continue;
+    if (shapes && kind === "maths") continue;
+    split[kind] = splitAcrossNights(content[kind], perNight[kind]);
+  }
+  if (apostrophe) {
+    split.contract = splitAcrossNights(content.contract, APOSTROPHE_PER_NIGHT);
+    split.expand = splitAcrossNights(content.expand, APOSTROPHE_PER_NIGHT);
+  }
+  if (shapes) split.shapes = splitAcrossNights(content.shapes, SHAPES_PER_NIGHT);
+  const hw = handwriting && !apostrophe ? handwritingLetters(split.spell || NIGHTS.map(() => []), content.letters || []) : null;
   return NIGHTS.map((name, n) => {
     const plan = { name };
-    for (const kind of Object.keys(perNight)) plan[kind] = split[kind][n];
+    for (const kind of Object.keys(split)) plan[kind] = split[kind][n];
     if (hw) plan.hw = hw[n];
     return plan;
   });
 }
 
+export function sectionsFor(plan) {
+  if (!plan) return SECTIONS;
+  const english = plan.contract || plan.expand
+    ? { id: "apos", name: "Andrew Apostrophe", kinds: ["contract", "expand"] }
+    : SECTIONS[0];
+  const maths = plan.shapes ? { id: "shapes", name: "2D shapes", kinds: ["shapes"] } : SECTIONS[1];
+  return [english, maths, SECTIONS[2]];
+}
+
 // The questions for one night, in order: spellings, sums, then grammar.
+// Each shape is asked 3 things: its name, how many sides, how many vertices.
 export function nightQuestions(plan) {
+  if (plan && plan.sequence) return plan.sequence.map((q) => ({ ...q })); // Big Apostrophe Test: all mixed up
   const qs = [];
-  for (const section of SECTIONS) {
-    for (const kind of section.kinds) for (const item of plan[kind] || []) qs.push({ section: section.id, kind, item });
+  for (const section of sectionsFor(plan)) {
+    for (const kind of section.kinds) {
+      if (kind === "shapes") {
+        for (const item of plan.shapes || []) for (const part of SHAPE_PARTS) qs.push({ section: section.id, kind: "shape", part, item });
+        continue;
+      }
+      for (const item of plan[kind] || []) qs.push({ section: section.id, kind, item });
+    }
   }
   return qs;
 }
@@ -90,6 +127,8 @@ export function nightQuestions(plan) {
 function itemKey(kind, item) {
   if (typeof item === "string") return item;
   if (kind === "maths") return item.text; // a sum, e.g. "13 + 5"
+  if (kind === "contract" || kind === "expand") return item.id || item.show;
+  if (kind === "shape") return item.id || item.name;
   if (kind === "world") return item.id;
   if (kind === "hw") return item.letter;
   return item.text || item.line || item.stem || JSON.stringify(item);
@@ -98,7 +137,7 @@ function itemKey(kind, item) {
 // already done ticked. New spellings (each week) still give new signatures and fresh ticks.
 // withMaths: true gives the older signature (sums included), used to carry old ticks over.
 export function nightSignature(plan, { withMaths = false } = {}) {
-  const text = nightQuestions(plan).filter((q) => withMaths || q.kind !== "maths").map((q) => `${q.kind}:${itemKey(q.kind, q.item)}`).join("|");
+  const text = nightQuestions(plan).filter((q) => withMaths || (q.kind !== "maths" && q.kind !== "shape")).map((q) => `${q.kind}${q.part ? "-" + q.part : ""}:${itemKey(q.kind, q.item)}`).join("|");
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
   return h.toString(36);

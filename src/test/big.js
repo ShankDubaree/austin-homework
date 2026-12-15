@@ -32,3 +32,22 @@ export function bigSignature(words) {
   for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
   return h.toString(36);
 }
+
+// Big Apostrophe Test (weeks with no spellings): all the week's apostrophe questions, mixed up.
+// Same rules as the Big Spelling Test: always unlocked, 3 goes, creatures, Golden Star Puffer for full marks.
+export const BIG_APOS_NAME = "Big Apostrophe Test";
+export function bigApostrophePlan(contract, expand, rand = Math.random) {
+  const items = [
+    ...(contract || []).map((item) => ({ section: "apos", kind: "contract", item })),
+    ...(expand || []).map((item) => ({ section: "apos", kind: "expand", item })),
+  ];
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const t = items[i]; items[i] = items[j]; items[j] = t;
+  }
+  return { name: BIG_APOS_NAME, sequence: items };
+}
+export function bigApostropheSignature(contract, expand) {
+  const ids = [...(contract || []), ...(expand || [])].map((x) => x.id || x.show).sort().join("|");
+  return "apos|" + bigSignature([ids]);
+}

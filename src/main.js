@@ -9,8 +9,19 @@ import { blocksHtml } from "./blocks.js";
 import { parseMaths, samePence, moneySpeak, moneyShown, moneyShownSpeech, moneyVisual } from "./money.js";
 import { carryTicks } from "./test/carry.js";
 import * as sea from "./test/sea.js";
-import { BIG, BIG_NAME, bigPlan, bigSignature } from "./test/big.js";
+import { BIG, BIG_NAME, bigPlan, bigSignature, BIG_APOS_NAME, bigApostrophePlan, bigApostropheSignature } from "./test/big.js";
+import { CONTRACTIONS, EXPANDED, ALL_APOSTROPHE, APOSTROPHE_INTRO, checkApostrophe, apostrophePrompt, apostropheHint, apostropheShown } from "./apostrophe.js";
+import { SHAPES, SHAPE_EXPLAINER, shapeNameChoices, checkShapeName, checkCount, shapeSvg } from "./shapes.js";
 import { wrongGo, rightGo, nightScore, fullMarks } from "./test/goes.js";
+
+// ---- Weekly English and maths modes ----
+// englishMode: "spellings" (normal weeks) or "apostrophe" (Andrew Apostrophe week, no spellings).
+// mathsMode: "sums" (normal weeks) or "shapes" (2D shapes week).
+// Change these back to "spellings" / "sums" and update the lists to bring a normal week back.
+const englishMode = "apostrophe";
+const mathsMode = "shapes";
+const APOSTROPHE_WEEK = englishMode === "apostrophe";
+const SHAPES_WEEK = mathsMode === "shapes";
 
 const words = ["skin","kettle","unfair","unlock","unlike","unsafe","quite","quiet","Christmas","more"];
 // This week's maths: no school sheet this week, so new 2-digit sums at last week's level (regrouping).
@@ -67,7 +78,11 @@ let spellScore = 0, worldScore = 0, grammarScore = 0;
 let spellDone = {}, lastKind = "spell";
 let worldIndex = 0, worldOrder = [], grammarKind = "menu", grammarIndex = 0, note = "";
 let hwFam = FAMILIES[0].id, hwLetter = "c";
-let sumIndex = 0, sumScore = 0, sumDone = {}, sumOpts = [], moneyGuess = ""; // Adding & taking away practice (moneyGuess: what he has typed)
+let sumIndex = 0, sumScore = 0, sumDone = {}, sumOpts = [], moneyGuess = "";
+// Andrew Apostrophe and 2D shapes practice
+let aposList = [], aposIndex = 0, aposScore = 0, aposMiss = 0, aposGuess = "", aposNote = "", aposPart = "contract";
+let shapeQs = [], shapeIndex = 0, shapeScore = 0, shapeMiss = 0, shapeGuess = "", shapeNote = "", shapeOpts = [], shapeDone = {};
+let textGuess = ""; // what he has typed in an apostrophe or shape-count answer box (tests) // Adding & taking away practice (moneyGuess: what he has typed)
 // Nightly test state
 let tNight = 0, tQs = [], tPos = 0, tPhase = "q", tScore = 0, tMiss = 0, tTried = [], tWobble = "", tYay = "", tBusy = false, tFound = [], tBonus = null;
 let tShown = false, tResults = []; // tShown: answer is being shown after 3 wrong goes. tResults: "first" | "later" | "shown" per question
@@ -205,9 +220,9 @@ function hwCheck() {
 // ---------- Nightly tests (Monday to Thursday) ----------
 // The nights are worked out fresh from the lists at the top of this file every time,
 // so changing the weekly spellings changes the tests too (see src/test/nights.js).
-function testContent() { return { spell: words, maths: parseMaths(sums), world: continents, command: commands, noun: nouns, suffix: suffixes, join: joins, letters: Object.keys(LETTERS) }; }
+function testContent() { return { english: englishMode, mathsMode, spell: words, contract: CONTRACTIONS, expand: EXPANDED, shapes: SHAPES, maths: parseMaths(sums), world: continents, command: commands, noun: nouns, suffix: suffixes, join: joins, letters: Object.keys(LETTERS) }; }
 function testPlans() { return planNights(testContent()); }
-const SECTION_ICON = { spell: "🔤", hw: "✏️", maths: "🔢", world: "🌍", grammar: "🔎" };
+const SECTION_ICON = { spell: "🔤", hw: "✏️", maths: "🔢", world: "🌍", grammar: "🔎", apos: "’", shapes: "🔷" };
 const PRAISE = ["Ho ho ho, brilliant!", "Santa would be proud!", "What a Christmas star! ⭐", "Jolly well done! ⭐", "Super festive work! ⭐"];
 function canTalk() { return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined"; }
 // Read something out loud. Never waits for the voice, so if the tablet has no voices it just stays quiet.
@@ -225,8 +240,10 @@ function say(text) {
   } catch (e) {}
 }
 function tq() { return tQs[tPos]; }
-function sectionOf(q) { return SECTIONS.find((s) => s.id === q.section); }
+const ALL_SECTIONS = [...SECTIONS, { id: "apos", name: "Andrew Apostrophe" }, { id: "shapes", name: "2D shapes" }];
+function sectionOf(q) { return ALL_SECTIONS.find((s) => s.id === q.section); }
 function tOptions(kind, item) {
+  if (kind === "shape") return shapeNameChoices(item);
   if (kind === "world") return shuffle([item.name, ...shuffle(continents.filter((c) => c.name !== item.name)).slice(0, 2).map((c) => c.name)]);
   if (kind === "noun") return shuffle(item.options.slice());
   if (kind === "suffix" || kind === "join") return shuffle(item.choices.slice());
@@ -239,6 +256,8 @@ function tOptions(kind, item) {
 }
 function tAnswer(q) {
   const it = q.item;
+  if (q.kind === "shape") return q.part === "name" ? it.name : String(q.part === "sides" ? it.sides : it.vertices);
+  if (q.kind === "contract" || q.kind === "expand") return it.answer;
   if (q.kind === "maths") return String(it.answer);
   if (q.kind === "world") return it.name;
   if (q.kind === "command") return it.yes ? "yes" : "no";
@@ -247,6 +266,11 @@ function tAnswer(q) {
 function tReadText(q) {
   const it = q.item, opts = q.options;
   const list = (xs) => xs.slice(0, -1).join(", ") + ", or " + xs[xs.length - 1];
+  if (q.kind === "contract" || q.kind === "expand") return `${apostrophePrompt(it)}. ${it.show}. ${APOSTROPHE_INTRO}`;
+  if (q.kind === "shape") {
+    if (q.part === "name") return `What is the name of this shape? ${list(opts)}?`;
+    return `${q.part === "sides" ? "How many sides" : "How many vertices"} does this shape have? ${SHAPE_EXPLAINER}`;
+  }
   if (q.kind === "maths") {
     if (it.type === "add") return it.prompt;
     if (it.type === "exact") return `${it.prompt} ${opts.slice(0, -1).join(", ")}, or ${opts[opts.length - 1]}?`;
@@ -262,7 +286,7 @@ function tReadText(q) {
 }
 function tStartQuestion(fresh = true) {
   clearTimers();
-  if (fresh) { tMiss = 0; tTried = []; moneyGuess = ""; } // coming back from "Stop for now?" keeps the goes he has used
+  if (fresh) { tMiss = 0; tTried = []; moneyGuess = ""; textGuess = ""; } // coming back from "Stop for now?" keeps the goes he has used
   tWobble = ""; tYay = ""; tBusy = false; tShown = false;
   const q = tq();
   window.scrollTo(0, 0);
@@ -270,8 +294,15 @@ function tStartQuestion(fresh = true) {
   else if (q.kind === "hw") { pad.reset(q.item.letter); draw(); tHwWatch(); } // same pad as Handwriting practice
   else draw();
 }
-function tPlanFor(n) { return n === BIG ? bigPlan(words) : testPlans()[n]; }
-function tSigFor(n) { return n === BIG ? bigSignature(words) : nightSignature(testPlans()[n]); }
+const bigName = () => (APOSTROPHE_WEEK ? BIG_APOS_NAME : BIG_NAME);
+function tPlanFor(n) {
+  if (n !== BIG) return testPlans()[n];
+  return APOSTROPHE_WEEK ? bigApostrophePlan(CONTRACTIONS, EXPANDED) : bigPlan(words);
+}
+function tSigFor(n) {
+  if (n !== BIG) return nightSignature(testPlans()[n]);
+  return APOSTROPHE_WEEK ? bigApostropheSignature(CONTRACTIONS, EXPANDED) : bigSignature(words);
+}
 function tStartNight(n) {
   const plan = tPlanFor(n);
   tNight = n; tPos = 0; tScore = 0; tFound = []; tBonus = null; tResults = [];
@@ -382,6 +413,11 @@ function tShownMessage(q) {
   const it = q.item;
   const keep = " — let's keep going!";
   if (q.kind === "spell") return `This one is spelt <b>${it}</b>${keep}`;
+  if (q.kind === "contract" || q.kind === "expand") return `${apostropheShown(it)}${keep}`;
+  if (q.kind === "shape") {
+    if (q.part === "name") return `This shape is <b>${/^[aeiou]/.test(it.name) ? "an" : "a"} ${it.name}</b>${keep}`;
+    return `This shape has <b>${tAnswer(q)} ${q.part}</b>${keep}`;
+  }
   if (q.kind === "hw") return `Good trying! Watch how <b>${it.letter}</b> goes${keep}`;
   if (q.kind === "maths") return moneyShown(it);
   if (q.kind === "command") return it.yes ? `This one <b>is a command</b>${keep}` : `This one is <b>not a command</b>${keep}`;
@@ -472,6 +508,66 @@ function nextMathsOptions(q) {
   return []; // adding money and plain sums are typed
 }
 
+
+// ---------- Andrew Apostrophe and 2D shapes (typed answers) ----------
+function escHtml(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+// A text box with a big apostrophe button beside it (Fire tablet keyboards hide the apostrophe).
+// The button inserts ’ at the cursor. state: "" | "wobble" | "yay" | "shown"
+function textAnswerBox({ value = "", numeric = false, state = "", apos = true, checkAct, disabled = false }) {
+  if (state === "shown" || state === "yay" || disabled) {
+    return `<div class="text-row"><div class="text-in shown-box ${state}">${escHtml(value)}</div></div>`;
+  }
+  const mode = numeric ? ` inputmode="numeric" pattern="[0-9]*" maxlength="2"` : ` maxlength="24" autocapitalize="off"`;
+  return `<div class="text-row"><input id="text-in" class="text-in ${numeric ? "num" : ""} ${state}" type="text"${mode} autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Your answer" placeholder="?" value="${escAttr(value)}" />${apos && !numeric ? `<div class="apos-key" data-act="apos-insert" role="button" aria-label="Insert an apostrophe">’</div>` : ""}</div><div class="big next" data-act="${checkAct}">Check</div>`;
+}
+function bindTextInput(checkAct) {
+  const el = document.querySelector("#text-in");
+  if (!el) return;
+  el.addEventListener("input", () => { textGuess = el.value; if (view === "apos") aposGuess = el.value; if (view === "shapes") shapeGuess = el.value; });
+  el.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); handle(checkAct); } });
+  later(60, () => { try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} } });
+}
+// Insert an apostrophe at the cursor without redrawing (keeps what he typed and where he was).
+function insertApostrophe() {
+  const el = document.querySelector("#text-in");
+  if (!el) return;
+  const start = el.selectionStart ?? el.value.length, end = el.selectionEnd ?? start;
+  el.value = el.value.slice(0, start) + "'" + el.value.slice(end);
+  try { el.setSelectionRange(start + 1, start + 1); } catch (e) {}
+  textGuess = el.value; if (view === "apos") aposGuess = el.value;
+  try { el.focus({ preventScroll: true }); } catch (e) {}
+}
+
+function apostropheQuestionHtml(it, inTest) {
+  const shown = inTest && tShown, yay = inTest && tYay === "answer";
+  const state = shown ? "shown" : yay ? "yay" : inTest && tWobble === "answer" ? "wobble" : "";
+  const value = shown ? it.answer : inTest ? textGuess : aposGuess;
+  const box = shown || yay
+    ? textAnswerBox({ value: it.answer, state, checkAct: "" })
+    : textAnswerBox({ value, state, checkAct: inTest ? "t-apos-check" : "apos-check" });
+  return `<p class="ask">${apostrophePrompt(it)}</p><div class="apos-show">${escHtml(it.show)}</div><p class="apos-arrow">⬇</p>${box}<p class="hint apos-intro">${APOSTROPHE_INTRO}</p>`;
+}
+
+function shapeAsk(part) {
+  if (part === "name") return "What is the name of this shape?";
+  return part === "sides" ? "How many sides does it have?" : "How many vertices does it have?";
+}
+function shapeQuestionHtml(q, options, inTest) {
+  const it = q.item, part = q.part;
+  const shown = inTest && tShown, yay = inTest && tYay;
+  let body;
+  if (part === "name") {
+    const buttons = inTest
+      ? options.map((n) => tBtn("shape-btn", n, n)).join("")
+      : options.map((n) => `<div class="big t-opt shape-btn ${shapeDone.tried && shapeDone.tried.includes(n) ? "tried" : ""}" data-act="shape-pick" data-val="${n}">${n}</div>`).join("");
+    body = `<div class="t-opts shape-opts">${buttons}</div>`;
+  } else {
+    const ans = String(part === "sides" ? it.sides : it.vertices);
+    if (shown || (inTest && yay)) body = textAnswerBox({ value: ans, numeric: true, state: shown ? "shown" : "yay" });
+    else body = textAnswerBox({ value: inTest ? textGuess : shapeGuess, numeric: true, state: inTest && tWobble === "answer" ? "wobble" : "", checkAct: inTest ? "t-shape-check" : "shape-check" });
+  }
+  return `<div class="shape-pic">${shapeSvg(it, 190)}</div><p class="ask">${shapeAsk(part)}</p>${body}<p class="hint shape-explain">${SHAPE_EXPLAINER}</p>`;
+}
 function tQuestionHtml(q) {
   const it = q.item;
   if (q.kind === "spell" && tShown) {
@@ -486,6 +582,8 @@ function tQuestionHtml(q) {
     const w = it.word ? it.word.replace(it.letter, `<b class="t-hw-letter">${it.letter}</b>`) : "";
     return `<p class="ask">Trace the letter</p>${w ? `<p class="t-hw-word">${it.letter} as in ${w}</p>` : ""}<canvas id="hw-pad" class="hw-pad t-pad" aria-label="Writing pad for the letter ${it.letter}"></canvas><p id="hw-note" class="hw-note">${tShown ? "" : "Watch the pen"}</p>${tShown ? "" : `<div class="row"><div class="big next-word" data-act="t-hw-watch">Watch</div><div class="big" id="hw-clear" data-act="t-hw-clear">Clear</div></div><div class="big next" data-act="t-hw-done">Done</div>`}`;
   }
+  if (q.kind === "contract" || q.kind === "expand") return apostropheQuestionHtml(it, true);
+  if (q.kind === "shape") return shapeQuestionHtml(q, q.options, true);
   if (q.kind === "maths") return mathsQuestionHtml(it, q.options, true);
   if (q.kind === "world") return `<p class="ask">Which continent is gold?</p><img class="map" src="/austin-homework/${it.id}.jpg" alt="map" /><div class="t-opts">${q.options.map((name) => tBtn("world-btn", name, name)).join("")}</div>`;
   if (q.kind === "command") return `<p class="ask">Is this a command?</p><div class="line">${it.text}</div><p class="hint">A command tells you to do something</p><div class="t-opts">${tBtn("spell-btn", "yes", "Command")}${tBtn("world-btn", "no", "Not a command")}</div>`;
@@ -501,8 +599,9 @@ function drawTest() {
       const res = testDone.nightResult(n, nightSignature(plan));
       return `<div class="big t-night t-night-${n} ${res ? "is-done" : ""}" data-act="t-night" data-val="${n}"><span class="t-night-name">${NIGHTS[n]}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : n === today ? `<span class="t-night-sub">Tonight</span>` : ""}</div>`;
     }).join("")}${(() => {
-      const res = testDone.nightResult(BIG, bigSignature(words));
-      return `<div class="big t-night t-big ${res ? "is-done" : ""}" data-act="t-night" data-val="${BIG}"><span class="t-night-name">🌟 ${BIG_NAME}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : `<span class="t-night-sub">All 10 spellings · ready now!</span>`}</div>`;
+      const res = testDone.nightResult(BIG, tSigFor(BIG));
+      const sub = APOSTROPHE_WEEK ? `All ${ALL_APOSTROPHE.length} apostrophe questions · ready now!` : "All 10 spellings · ready now!";
+      return `<div class="big t-night t-big ${res ? "is-done" : ""}" data-act="t-night" data-val="${BIG}"><span class="t-night-name">🌟 ${bigName()}</span>${res ? `<span class="t-tick">✔</span><span class="t-night-sub">${res.score} / ${res.max} · tap to do again</span>` : `<span class="t-night-sub">${sub}</span>`}</div>`;
     })()}</div><div class="big t-sea-btn" data-act="t-sea"><span class="bow" aria-hidden="true"></span>🎄 My Christmas creatures (${sea.collection().length})</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
@@ -513,7 +612,7 @@ function drawTest() {
   }
   if (tPhase === "reward") {
     const all = sea.collection();
-    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">🎅 You did it, Austin!</h1><p class="week">${tNight === BIG ? BIG_NAME : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your Christmas creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
+    app.innerHTML = `<main class="card t-card"><div class="login-wrap"><div class="hero-btn t-hero"><img src="${HERO}" alt="Austin" /></div></div><h1 class="word t-reward">🎅 You did it, Austin!</h1><p class="week">${tNight === BIG ? bigName() : NIGHTS[tNight] + " test"} done ✔</p><div class="score-big">${tScore} / ${tQs.length}</div><p class="t-score-words">${tScore === tQs.length ? "Full marks! All right first time!" : "right first time"}</p><div class="stars">${stars(tScore, tQs.length)}</div>${tBonus ? `<div class="t-bonus"><span class="sea-tag">SPECIAL</span>${sea.creatureArt(sea.SPECIAL, 96)}<span>Bonus: ${sea.SPECIAL.name}!</span></div>` : ""}<div class="big next" data-act="test-menu">Back to tests</div><div class="big next-word" data-act="home">Home</div><h2 class="t-sea-title">Your Christmas creatures (${all.length})</h2><p class="progress">You found ${tFound.length} tonight</p>${seaGrid(all, tFound)}</main>`;
     return;
   }
   if (tPhase === "quit") {
@@ -521,14 +620,16 @@ function drawTest() {
     return;
   }
   if (tPhase === "break") {
-    const done = SECTIONS.find((s) => s.id === tQs[tPos - 1].section);
+    const done = ALL_SECTIONS.find((s) => s.id === tQs[tPos - 1].section);
     const next = sectionOf(tq());
     app.innerHTML = `<main class="card t-card">${tDots()}<div class="t-break-star">⭐</div><h1 class="word t-break-title">${done.name} done!</h1><p class="t-break-tip">Stretch up high, elf! 🎄</p><p class="t-next">Next: ${SECTION_ICON[next.id]} ${next.name}</p><div class="big next t-go" data-act="t-go">Go!</div></main>`;
     return;
   }
   const q = tq();
   const speaker = q.kind !== "spell" && canTalk() ? `<div class="t-corner t-say" data-act="t-say" aria-label="Read it to me">🔊</div>` : `<span class="t-corner-space"></span>`;
-  const hint = q.kind === "hw" || !tMiss ? "" : q.kind === "spell" ? "Nearly! Listen and try again, elf 🙂" : "Nearly! Try again, elf 🙂";
+  let hint = q.kind === "hw" || !tMiss ? "" : q.kind === "spell" ? "Nearly! Listen and try again, elf 🙂" : "Nearly! Try again, elf 🙂";
+  if (tMiss && !tShown && (q.kind === "contract" || q.kind === "expand")) hint = `Nearly! Try again, elf 🙂<br><span class="t-tip">${apostropheHint(q.item)}</span>`;
+  if (tMiss && !tShown && q.kind === "shape" && q.part !== "name") hint = `Nearly! Try again, elf 🙂<br><span class="t-tip">${q.part === "vertices" ? "Try touching each corner and counting." : "Try touching each straight side and counting."}</span>`;
   app.innerHTML = `<main class="card t-card"><div class="t-top"><div class="t-corner t-x" data-act="t-quit" aria-label="Stop">✕</div>${tDots()}${speaker}</div><p class="t-section">${SECTION_ICON[q.section]} ${sectionOf(q).name}</p>${tQuestionHtml(q)}${tShown ? `<div class="t-shown">${tShownMessage(q)}</div><div class="big next t-next-btn" data-act="t-next">Next ➜</div>` : q.kind === "hw" ? "" : `<p class="t-hint">${hint}</p>`}</main>`;
   if (q.kind === "hw") {
     pad.mount(document.querySelector("#hw-pad"), q.item.letter, {
@@ -537,6 +638,8 @@ function drawTest() {
     });
   }
   if (q.kind === "maths" && q.item.type !== "exact" && !tShown && !tYay) bindMoneyInput();
+  if ((q.kind === "contract" || q.kind === "expand") && !tShown) bindTextInput("t-apos-check");
+  if (q.kind === "shape" && q.part !== "name" && !tShown) bindTextInput("t-shape-check");
 }
 function handleTest(act, val) {
   if (act === "test-menu") { sea.weeklyReset(); view = "test-menu"; clearTimers(); draw(); window.scrollTo(0, 0); return; }
@@ -572,6 +675,22 @@ function handleTest(act, val) {
     moneyGuess = raw;
     if (samePence(raw, q.item.answer)) { moneyGuess = ""; tRight(String(q.item.answer)); }
     else tWrong("answer");
+    return;
+  }
+  if (act === "t-apos-check") {
+    if (tBusy || (q.kind !== "contract" && q.kind !== "expand")) return;
+    const raw = (document.querySelector("#text-in") || {}).value ?? textGuess;
+    if (!String(raw).trim()) return;
+    if (checkApostrophe(q.item, raw)) { textGuess = ""; tRight("answer"); }
+    else { textGuess = ""; tWrong("answer"); }
+    return;
+  }
+  if (act === "t-shape-check") {
+    if (tBusy || q.kind !== "shape" || q.part === "name") return;
+    const raw = (document.querySelector("#text-in") || {}).value ?? textGuess;
+    if (!String(raw).trim()) return;
+    if (checkCount(raw, Number(tAnswer(q)))) { textGuess = ""; tRight("answer"); }
+    else { textGuess = ""; tWrong("answer"); }
     return;
   }
   if (q.kind !== "spell") return;
@@ -628,7 +747,7 @@ function draw() {
   }
   if (view === "practice") {
     const last = lastScore();
-    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div>${greetBlock("Austin")}<h1 class="word has-hat">Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p><div class="big spell-btn" data-act="spell">Spellings</div><div class="big sums-btn" data-act="sums">Adding &amp; taking away</div><div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
+    app.innerHTML = `<main class="card"><div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div>${greetBlock("Austin")}<h1 class="word has-hat">Practice</h1><p class="progress">${last && last.spellMax ? `Last time: spellings ${last.spell}/${last.spellMax}` : "Pick one"}</p>${APOSTROPHE_WEEK ? `<div class="big spell-btn" data-act="apos-menu">’ Andrew Apostrophe</div>` : `<div class="big spell-btn" data-act="spell">Spellings</div>`}${SHAPES_WEEK ? `<div class="big sums-btn" data-act="shapes">🔷 2D shapes</div>` : `<div class="big sums-btn" data-act="sums">Adding &amp; taking away</div>`}<div class="big world-btn" data-act="world">Continents</div><div class="big grammar-btn" data-act="grammar">Grammar hunt</div><div class="big hand-btn" data-act="hw">Handwriting</div><div class="big" data-act="home">Back</div></main>`;
     return;
   }
   if (view === "result") {
@@ -636,7 +755,25 @@ function draw() {
     if (lastKind === "sums") { got = sumScore; max = parseMaths(sums).length; }
     if (lastKind === "world") { got = worldScore; max = continents.length; }
     if (lastKind === "grammar") { got = grammarScore; max = grammarMax(); }
-    app.innerHTML = `<main class="card"><p class="week">🎄 Hero score</p>${greetBlock("Austin")}<div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind}">Play again</div></main>`;
+    if (lastKind === "apos") { got = aposScore; max = aposList.length; }
+    if (lastKind === "shapes") { got = shapeScore; max = shapeQs.length; }
+    app.innerHTML = `<main class="card"><p class="week">🎄 Hero score</p>${greetBlock("Austin")}<div class="login-wrap"><div class="hero-btn"><img src="${HERO}" alt="Austin" /></div></div><div class="score-big">${got} / ${max}</div><div class="stars">${stars(got, max)}</div><div class="big next" data-act="practice">Back</div><div class="big next-word" data-act="${lastKind === "grammar" ? "grammar" : lastKind === "apos" ? "apos-menu" : lastKind}">Play again</div></main>`;
+    return;
+  }
+  if (view === "apos-menu") {
+    app.innerHTML = `<main class="card"><p class="week">’ Andrew Apostrophe</p><h1 class="word hw-title">Pick one</h1><p class="hint apos-intro">${APOSTROPHE_INTRO}</p><div class="big spell-btn" data-act="apos-start" data-val="contract">Write the contraction</div><div class="big sums-btn" data-act="apos-start" data-val="expand">Write the expanded form</div><div class="big grammar-btn" data-act="apos-start" data-val="all">Both · all ${ALL_APOSTROPHE.length}</div><div class="big" data-act="practice">Back</div></main>`;
+    return;
+  }
+  if (view === "apos") {
+    const it = aposList[aposIndex];
+    app.innerHTML = `<main class="card"><p class="week">’ Andrew Apostrophe · ${aposScore} pts</p><p class="progress">${aposIndex + 1} of ${aposList.length}</p>${apostropheQuestionHtml(it, false)}<p id="result" class="${aposNote ? "no" : ""}">${aposNote}</p><div class="big" data-act="apos-menu">Back</div></main>`;
+    bindTextInput("apos-check");
+    return;
+  }
+  if (view === "shapes") {
+    const q = shapeQs[shapeIndex];
+    app.innerHTML = `<main class="card"><p class="week">🔷 2D shapes · ${shapeScore} pts</p><p class="progress">${shapeIndex + 1} of ${shapeQs.length} · shape ${Math.floor(shapeIndex / 3) + 1} of ${SHAPES.length}</p>${shapeQuestionHtml(q, shapeOpts, false)}<p id="result" class="${shapeNote ? "no" : ""}">${shapeNote}</p><div class="big" data-act="practice">Back</div></main>`;
+    if (q.part !== "name") bindTextInput("shape-check");
     return;
   }
   if (view === "spell") {
@@ -724,6 +861,72 @@ function handle(act, val) {
     return;
   }
   if (act === "g-menu") { view = "grammar"; grammarKind = "menu"; note = ""; draw(); return; }
+  if (act === "apos-insert") { insertApostrophe(); return; }
+  if (act === "apos-menu") { view = "apos-menu"; clearTimers(); draw(); window.scrollTo(0, 0); return; }
+  if (act === "apos-start") {
+    aposPart = val; aposList = val === "contract" ? CONTRACTIONS.slice() : val === "expand" ? EXPANDED.slice() : ALL_APOSTROPHE.slice();
+    aposIndex = 0; aposScore = 0; aposMiss = 0; aposGuess = ""; aposNote = ""; textGuess = "";
+    view = "apos"; clearTimers(); draw(); window.scrollTo(0, 0); return;
+  }
+  if (act === "apos-check") {
+    if (document.querySelector(".flash-ok") || view !== "apos") return;
+    const it = aposList[aposIndex];
+    const raw = (document.querySelector("#text-in") || {}).value ?? aposGuess;
+    if (!String(raw).trim()) return;
+    if (checkApostrophe(it, raw)) {
+      aposScore += 1; // practice: a point once he gets it, like the other practice
+      aposGuess = ""; aposNote = ""; aposMiss = 0; speak("Santa would be proud");
+      flashWellDone(() => {
+        if (aposIndex >= aposList.length - 1) { lastKind = "apos"; view = "result"; draw(); if (aposScore === aposList.length) fireConfetti(); }
+        else { aposIndex += 1; aposGuess = ""; draw(); window.scrollTo(0, 0); }
+      });
+    } else {
+      aposMiss += 1; aposGuess = "";
+      aposNote = `Nearly! Try again, elf!<br><span class="t-tip">${escHtml(apostropheHint(it))}</span>`;
+      draw();
+    }
+    return;
+  }
+  if (act === "shapes") {
+    shapeQs = [];
+    for (const s of SHAPES) for (const part of ["name", "sides", "vertices"]) shapeQs.push({ item: s, part });
+    shapeIndex = 0; shapeScore = 0; shapeMiss = 0; shapeGuess = ""; shapeNote = ""; shapeDone = { tried: [] };
+    shapeOpts = shapeNameChoices(shapeQs[0].item);
+    view = "shapes"; clearTimers(); draw(); window.scrollTo(0, 0); return;
+  }
+  if (act === "shape-pick" || act === "shape-check") {
+    if (document.querySelector(".flash-ok") || view !== "shapes") return;
+    const q = shapeQs[shapeIndex];
+    let ok = false;
+    if (act === "shape-pick") {
+      if (q.part !== "name") return;
+      ok = val === q.item.name;
+      if (!ok && !shapeDone.tried.includes(val)) shapeDone.tried.push(val);
+    } else {
+      if (q.part === "name") return;
+      const raw = (document.querySelector("#text-in") || {}).value ?? shapeGuess;
+      if (!String(raw).trim()) return;
+      ok = checkCount(raw, q.part === "sides" ? q.item.sides : q.item.vertices);
+    }
+    if (ok) {
+      shapeScore += 1;
+      shapeMiss = 0; shapeGuess = ""; shapeNote = ""; speak("Santa would be proud");
+      flashWellDone(() => {
+        if (shapeIndex >= shapeQs.length - 1) { lastKind = "shapes"; view = "result"; draw(); if (shapeScore === shapeQs.length) fireConfetti(); }
+        else {
+          shapeIndex += 1; shapeGuess = ""; shapeDone = { tried: [] };
+          if (shapeQs[shapeIndex].part === "name") shapeOpts = shapeNameChoices(shapeQs[shapeIndex].item);
+          draw(); window.scrollTo(0, 0);
+        }
+      });
+    } else {
+      shapeMiss += 1; shapeGuess = "";
+      const tip = q.part === "vertices" ? "Try touching each corner and counting." : q.part === "sides" ? "Try touching each straight side and counting." : "";
+      shapeNote = `Nearly! Try again, elf!${tip ? `<br><span class="t-tip">${tip}</span>` : ""}`;
+      draw();
+    }
+    return;
+  }
   if (act === "spell") { view = "spell"; index = 0; spellScore = 0; spellDone = {}; startSequence(); return; }
   if (act === "sums") {
     view = "sums"; sumIndex = 0; sumScore = 0; sumDone = {}; note = ""; moneyGuess = "";
@@ -826,6 +1029,15 @@ function findAct(node) {
   }
   return null;
 }
+// Keep the cursor in the answer box when the apostrophe button is tapped.
+app.addEventListener("pointerdown", (event) => {
+  const el = event.target && event.target.closest ? event.target.closest('[data-act="apos-insert"]') : null;
+  if (el) event.preventDefault();
+});
+app.addEventListener("mousedown", (event) => {
+  const el = event.target && event.target.closest ? event.target.closest('[data-act="apos-insert"]') : null;
+  if (el) event.preventDefault();
+});
 app.onclick = function (event) {
   const el = findAct(event.target);
   if (!el || (el.className || "").indexOf("off") !== -1) return;
